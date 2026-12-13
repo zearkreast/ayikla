@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/zearkreast/ayikla/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/zearkreast/ayikla?style=flat-square&color=C8371E"></a>
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square&logo=windows&logoColor=white">
+  <img alt="Android 7+" src="https://img.shields.io/badge/Android-7%2B-3DDC84?style=flat-square&logo=android&logoColor=white">
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8-512BD4?style=flat-square&logo=dotnet&logoColor=white">
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-F9A825?style=flat-square"></a>
 </p>
@@ -19,6 +20,7 @@
 <p align="center">
   <a href="https://github.com/zearkreast/ayikla/releases/latest/download/Ayikla_x64-standalone.exe"><img alt="Download (works on any PC)" src="https://img.shields.io/badge/Download-Any%20PC-C8371E?style=for-the-badge&logo=windows&logoColor=white"></a>
   <a href="https://github.com/zearkreast/ayikla/releases/latest/download/Ayikla_x64.exe"><img alt="Download the small exe (needs .NET 8)" src="https://img.shields.io/badge/Small%20exe-needs%20.NET%208-5D5852?style=for-the-badge&logo=dotnet&logoColor=white"></a>
+  <a href="https://github.com/zearkreast/ayikla/releases/latest/download/Ayikla_android.apk"><img alt="Download for Android" src="https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -71,6 +73,17 @@ Both are single files with nothing to install. The exe isn't code-signed, so Sma
 
 Settings (chosen days, the video option, the last save folder, language and window size) are kept in `%APPDATA%\Ayikla\settings.json`. To remove the app, delete the exe and that folder.
 
+## Android
+
+**`Ayikla_android.apk`** is the same app for phones with Android 7 or later. Download it on the phone and open it; Android asks once to allow installs from your browser or file manager. To update, install the newer APK over the old one.
+
+On the phone there's no need for a computer: in WhatsApp choose **Export chat → Include media** and pick **Ayıkla** from the share list. A ZIP that's already on the phone opens with *Choose ZIP*.
+
+- **Save to gallery** puts the photos in one album, `Pictures/Ayıkla/Wednesday photos`, named `2026-11-25_18-06_IMG-….jpg` and dated to the moment each was sent. Saving the same days again skips what's already there.
+- **Save as ZIP** writes the same date folders as on Windows to a place you pick.
+- Tap a thumbnail to see the photo full screen. Videos are listed but not previewed.
+- The app has **no internet permission**, so Android itself stops it from connecting; you can check this under the app's info in Settings. Settings live in the app's own storage and go away when you uninstall it.
+
 ## Building
 
 You need the .NET 8 SDK.
@@ -82,17 +95,30 @@ dotnet publish src/Ayikla -c Release -o dist
 
 The first line runs the tests; the second writes the small exe to `dist\`. For the standalone build add `--self-contained true -p:EnableCompressionInSingleFile=true`.
 
+The Android app needs the .NET 10 SDK, the Android workload (`dotnet workload install android`) and a JDK 17 or later:
+
+```powershell
+dotnet publish src/Ayikla.Android -c Release -o dist-android
+```
+
+That writes a debug-signed `*-Signed.apk`, fine for trying on your own phone.
+
 Layout:
 
 - `src/Ayikla.Core`: chat parsing, reading ZIPs and folders, saving. No UI.
 - `src/Ayikla`: the WPF app. All interface text lives in `L.cs`, in both languages.
+- `src/Ayikla.Android`: the Android app, on the same Core. Its interface text is in `S.cs`, in both languages.
 - `tests/Ayikla.Tests`: a console test runner. `--fixture <zip>` writes a made-up group export with generated photos for trying the app; `--icon <ico>` draws the icon.
 
 `Ayikla.exe --shot out.png [--light|--dark] [--lang en|tr] [export.zip]` draws the window to a PNG off screen and exits; the screenshots above were made this way from the fixture.
 
 ### Releases
 
-Raise `<Version>` in `src/Ayikla/Ayikla.csproj`, add `docs/releases/<version>.md` (Turkish list, then `## English` and the English list), push to `main`, then push the tag `v<version>`. The Release workflow runs the tests, builds both exes and publishes the release with checksums. Running the workflow by hand builds without publishing.
+Raise `<Version>` in `src/Ayikla/Ayikla.csproj`, add `docs/releases/<version>.md` (Turkish list, then `## English` and the English list), push to `main`, then push the tag `v<version>`. The Release workflow runs the tests, builds both exes and the APK (with the same version) and publishes the release with checksums. Running the workflow by hand builds without publishing.
+
+For test builds, run **Build Windows** or **Build Android** from the Actions tab on any branch; the files come back as workflow artifacts.
+
+The APK is signed with a release key kept in the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Every release must use the same key, or phones refuse the update; keep a backup of the keystore. Without the secrets, Build Android signs with a throwaway debug key and Release refuses to publish.
 
 ## Privacy
 

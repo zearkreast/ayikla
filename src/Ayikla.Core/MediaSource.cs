@@ -37,6 +37,37 @@ sealed class FileMediaEntry(string path) : IMediaEntry
     }
 }
 
+sealed class StreamMediaEntry(SourceFile file) : IMediaEntry
+{
+    public string Name { get; } = Path.GetFileName(file.Name);
+    public long Length => file.Length;
+
+    public byte[] ReadAll()
+    {
+        using var s = file.Open();
+        var ms = new MemoryStream();
+        s.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    public void SaveTo(string dest)
+    {
+        using var s = file.Open();
+        using var fs = File.Create(dest);
+        s.CopyTo(fs);
+    }
+
+    public void CopyTo(Stream destination)
+    {
+        using var s = file.Open();
+        s.CopyTo(destination);
+    }
+}
+
+// A file handed over as something to open rather than a path, such as an Android content URI.
+// A ZIP's Open must return a seekable stream.
+public sealed record SourceFile(string Name, long Length, Func<Stream> Open);
+
 // ZipArchive isn't safe for concurrent reads, and thumbnails load in parallel, so every read takes the archive's lock.
 sealed class ZipMediaEntry(ZipArchiveEntry entry, object gate) : IMediaEntry
 {
@@ -115,34 +146,16 @@ public sealed class MediaSource : IDisposable
                 }
                 else if (File.Exists(p) && p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
-                    entries.AddRange(OpenZip(p, owned));
+                    entries.AddRange(OpenZip(
+                        () => new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16), Path.GetFileName(p), owned));
                 }
                 else if (File.Exists(p))
                 {
                     entries.Add(new FileMediaEntry(p));
                 }
             }
-
-            var chats = entries
-                .Where(e => e.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && !e.Name.StartsWith('.'))
-                .OrderByDescending(e => ChatNameHint.IsMatch(e.Name))
-                .ThenByDescending(e => e.Length)
-                .ToList();
-            if (chats.Count == 0)
-                throw new UserFacingException(UserError.NoChatText);
-
-            var chat = chats[0];
-            var text = DecodeText(chat.ReadAll());
-
-            var media = new Dictionary<string, IMediaEntry>(StringComparer.Ordinal);
-            foreach (var e in entries)
-            {
-                if (e.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) continue;
-                media.TryAdd(e.Name.ToLowerInvariant(), e);
-            }
-
             var sourceName = paths.Count == 1 ? Path.GetFileName(paths[0].TrimEnd('\\', '/')) : "";
-            return new MediaSource(text, chat.Name, ChatTitle.From(chat.Name, sourceName), media, owned);
+            return Build(entries, sourceName, owned);
         }
         catch
         {
@@ -151,17 +164,64 @@ public sealed class MediaSource : IDisposable
         }
     }
 
-    static IEnumerable<IMediaEntry> OpenZip(string path, List<IDisposable> owned)
+    public static MediaSource Open(IReadOnlyList<SourceFile> files)
     {
+        var owned = new List<IDisposable>();
+        try
+        {
+            var entries = new List<IMediaEntry>();
+            foreach (var f in files)
+            {
+                if (f.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    entries.AddRange(OpenZip(f.Open, Path.GetFileName(f.Name), owned));
+                else
+                    entries.Add(new StreamMediaEntry(f));
+            }
+            var sourceName = files.Count == 1 ? Path.GetFileName(files[0].Name) : "";
+            return Build(entries, sourceName, owned);
+        }
+        catch
+        {
+            foreach (var d in owned) d.Dispose();
+            throw;
+        }
+    }
+
+    static MediaSource Build(List<IMediaEntry> entries, string sourceName, List<IDisposable> owned)
+    {
+        var chats = entries
+            .Where(e => e.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && !e.Name.StartsWith('.'))
+            .OrderByDescending(e => ChatNameHint.IsMatch(e.Name))
+            .ThenByDescending(e => e.Length)
+            .ToList();
+        if (chats.Count == 0)
+            throw new UserFacingException(UserError.NoChatText);
+
+        var chat = chats[0];
+        var text = DecodeText(chat.ReadAll());
+
+        var media = new Dictionary<string, IMediaEntry>(StringComparer.Ordinal);
+        foreach (var e in entries)
+        {
+            if (e.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) continue;
+            media.TryAdd(e.Name.ToLowerInvariant(), e);
+        }
+
+        return new MediaSource(text, chat.Name, ChatTitle.From(chat.Name, sourceName), media, owned);
+    }
+
+    static IEnumerable<IMediaEntry> OpenZip(Func<Stream> open, string name, List<IDisposable> owned)
+    {
+        var stream = open();
         ZipArchive zip;
         try
         {
-            var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
-            zip = new ZipArchive(fs, ZipArchiveMode.Read, leaveOpen: false);
+            zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false);
         }
         catch (InvalidDataException e)
         {
-            throw new UserFacingException(UserError.NotAZip, Path.GetFileName(path), e);
+            stream.Dispose();
+            throw new UserFacingException(UserError.NotAZip, name, e);
         }
         owned.Add(zip);
         var gate = new object();

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="256" android:viewportHeight="256">
+  <!-- Shrunk so the page stays inside the adaptive icon's safe circle. -->
+  <group android:pivotX="128" android:pivotY="128" android:scaleX="0.62" android:scaleY="0.62" android:translateY="-4">
+    <path android:fillColor="#FFFBF6" android:pathData="M66,58 H190 A18,18 0 0 1 208,76 V190 A18,18 0 0 1 190,208 H66 A18,18 0 0 1 48,190 V76 A18,18 0 0 1 66,58 Z" />
+    <path android:fillColor="#141210" android:pathData="M66,58 H190 A18,18 0 0 1 208,76 V96 H48 V76 A18,18 0 0 1 66,58 Z" />
+    <path android:strokeColor="#141210" android:strokeWidth="12" android:strokeLineCap="round" android:pathData="M92,42 V70 M164,42 V70" />
+    <path android:fillColor="#C8371E" android:pathData="M66,190 L108,132 L136,166 L158,144 L190,190 Z" />
+    <path android:fillColor="#C8371E" android:pathData="M158,122 A12,12 0 1 0 182,122 A12,12 0 1 0 158,122 Z" />
+  </group>
+</vector>

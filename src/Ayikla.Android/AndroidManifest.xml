@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- There is deliberately no INTERNET permission: the app cannot connect anywhere. The release workflow checks this. -->
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+  <application
+      android:label="Ayıkla"
+      android:icon="@mipmap/ic_launcher"
+      android:allowBackup="false"
+      android:supportsRtl="true"
+      android:theme="@style/AppTheme" />
+</manifest>

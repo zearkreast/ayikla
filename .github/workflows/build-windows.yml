@@ -1,0 +1,79 @@
+# Tests and builds both Windows exes. Run it by hand (Actions → Build Windows → Run workflow) to get test
+# builds of any branch as a workflow artifact; the Release workflow also calls it.
+
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  APP: Ayikla
+  PROJECT: src/Ayikla/Ayikla.csproj
+
+jobs:
+  build:
+    name: Build and test (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content $env:PROJECT)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected <Version> '$version' in $env:PROJECT." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "$env:APP $version"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Test
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Ayikla.Tests -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet publish $env:PROJECT -c Release -o out/small
+          if ($LASTEXITCODE -ne 0) { throw 'Small build failed.' }
+          dotnet publish $env:PROJECT -c Release -o out/standalone --self-contained true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          if ($LASTEXITCODE -ne 0) { throw 'Standalone build failed.' }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item "out/small/$env:APP.exe" "dist/${env:APP}_x64.exe"
+          Copy-Item "out/standalone/$env:APP.exe" "dist/${env:APP}_x64-standalone.exe"
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Both exes start and draw their window
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Ayikla.Tests -c Release -- --fixture "$env:RUNNER_TEMP\fixture.zip"
+          New-Item -ItemType Directory shots | Out-Null
+          foreach ($exe in Get-ChildItem dist/*.exe) {
+            $png = "shots\$($exe.BaseName).png"
+            $p = Start-Process $exe.FullName -ArgumentList '--shot', $png, '--light', '--lang', 'en', "$env:RUNNER_TEMP\fixture.zip" -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$($exe.Name) did not finish." }
+            if (-not (Test-Path $png) -or (Get-Item $png).Length -lt 20000) { throw "$($exe.Name) drew no window." }
+            $v = $exe.VersionInfo.ProductVersion
+            if (-not $v.StartsWith('${{ steps.version.outputs.version }}')) { throw "$($exe.Name) reports version $v." }
+            Write-Host "$($exe.Name) $v OK"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-screenshots
+          path: shots/*

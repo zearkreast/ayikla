@@ -1,10 +1,12 @@
-# Builds both exes and publishes them as release v<version> when a v* tag is pushed. Running it by hand
-# (Actions → Release → Run workflow) only builds and tests, and keeps the files as a workflow artifact.
+# Builds the Windows exes and the Android APK and publishes them as release v<version> when a v* tag is
+# pushed. Running it by hand (Actions → Release → Run workflow) only builds and tests, and keeps the files as
+# workflow artifacts. For test builds of one platform, run Build Windows or Build Android instead.
 #
 #   * The tag must match <Version> in src/Ayikla/Ayikla.csproj and point at a commit
 #     on main, and that commit must hold docs/releases/<version>.md (Turkish list, then "## English" and the
 #     English list).
 #   * A version is released once: if release v<version> already exists the run stops before building.
+#   * The APK must be signed with the release key (see build-android.yml for the secrets).
 #   * Files keep fixed names, so the README's releases/latest/download links always point at the newest version.
 
 name: Release
@@ -21,14 +23,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  APP: Ayikla
-  PROJECT: src/Ayikla/Ayikla.csproj
-
 jobs:
-  build:
-    name: Build and test (Windows x64)
-    runs-on: windows-latest
+  check:
+    name: Check the version
+    runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
@@ -40,91 +38,61 @@ jobs:
 
       - name: Read the version
         id: version
-        shell: pwsh
         run: |
-          $version = ([xml](Get-Content $env:PROJECT)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected <Version> '$version' in $env:PROJECT." }
-          if (-not (Test-Path "docs/releases/$version.md")) { throw "docs/releases/$version.md is missing." }
-          if ('${{ github.ref_type }}' -eq 'tag') {
-            if ('${{ github.ref_name }}' -ne "v$version") { throw "Tag ${{ github.ref_name }} does not match <Version> $version." }
-            git merge-base --is-ancestor HEAD origin/main
-            if ($LASTEXITCODE -ne 0) { throw "${{ github.ref_name }} points at a commit that is not on main." }
-            gh release view "v$version" --repo "${{ github.repository }}" 2>$null | Out-Null
-            if ($LASTEXITCODE -eq 0) { throw "v$version is already released. Raise <Version> first." }
-          }
-          "version=$version" >> $env:GITHUB_OUTPUT
-          Write-Host "$env:APP $version"
-          $global:LASTEXITCODE = 0
+          version=$(grep -oP '<Version>\K[^<]+' src/Ayikla/Ayikla.csproj | head -n1)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Unexpected <Version> '$version'."; exit 1; fi
+          if [ ! -f "docs/releases/$version.md" ]; then echo "::error::docs/releases/$version.md is missing."; exit 1; fi
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            if [ "${{ github.ref_name }}" != "v$version" ]; then echo "::error::Tag ${{ github.ref_name }} does not match <Version> $version."; exit 1; fi
+            if ! git merge-base --is-ancestor HEAD origin/main; then echo "::error::${{ github.ref_name }} points at a commit that is not on main."; exit 1; fi
+            if gh release view "v$version" --repo "${{ github.repository }}" >/dev/null 2>&1; then echo "::error::v$version is already released. Raise <Version> first."; exit 1; fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Ayikla $version"
 
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
+  windows:
+    name: Windows
+    needs: check
+    uses: ./.github/workflows/build-windows.yml
 
-      - name: Test
-        shell: pwsh
-        run: |
-          dotnet run --project tests/Ayikla.Tests -c Release
-          if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
-
-      - name: Build
-        shell: pwsh
-        run: |
-          dotnet publish $env:PROJECT -c Release -o out/small
-          if ($LASTEXITCODE -ne 0) { throw 'Small build failed.' }
-          dotnet publish $env:PROJECT -c Release -o out/standalone --self-contained true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          if ($LASTEXITCODE -ne 0) { throw 'Standalone build failed.' }
-          New-Item -ItemType Directory dist | Out-Null
-          Copy-Item "out/small/$env:APP.exe" "dist/${env:APP}_x64.exe"
-          Copy-Item "out/standalone/$env:APP.exe" "dist/${env:APP}_x64-standalone.exe"
-          Get-ChildItem dist | Format-Table Name, Length
-
-      - name: Both exes start and draw their window
-        shell: pwsh
-        run: |
-          dotnet run --project tests/Ayikla.Tests -c Release -- --fixture "$env:RUNNER_TEMP\fixture.zip"
-          foreach ($exe in Get-ChildItem dist/*.exe) {
-            $png = "$env:RUNNER_TEMP\$($exe.BaseName).png"
-            $p = Start-Process $exe.FullName -ArgumentList '--shot', $png, '--light', '--lang', 'en', "$env:RUNNER_TEMP\fixture.zip" -PassThru
-            if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$($exe.Name) did not finish." }
-            if (-not (Test-Path $png) -or (Get-Item $png).Length -lt 20000) { throw "$($exe.Name) drew no window." }
-            $v = $exe.VersionInfo.ProductVersion
-            if (-not $v.StartsWith('${{ steps.version.outputs.version }}')) { throw "$($exe.Name) reports version $v." }
-            Write-Host "$($exe.Name) $v OK"
-          }
-
-      - name: Checksums
-        shell: pwsh
-        working-directory: dist
-        run: |
-          Get-ChildItem -File *.exe | ForEach-Object {
-            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
-          } | Set-Content -Encoding ascii SHA256SUMS.txt
-          Get-Content SHA256SUMS.txt
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release
-          path: dist/*
-          if-no-files-found: error
+  android:
+    name: Android
+    needs: check
+    uses: ./.github/workflows/build-android.yml
+    with:
+      release: ${{ github.ref_type == 'tag' }}
+    secrets: inherit
 
   publish:
     name: Publish
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [check, windows, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      VERSION: ${{ needs.build.outputs.version }}
+      VERSION: ${{ needs.check.outputs.version }}
+      APP: Ayikla
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          name: release
+          name: windows
           path: release
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: release
+
+      - name: Checksums
+        working-directory: release
+        run: |
+          sha256sum "${APP}_x64.exe" "${APP}_x64-standalone.exe" "${APP}_android.apk" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Release page
         run: |
@@ -133,7 +101,7 @@ jobs:
             echo
             echo '---'
             echo
-            echo "**Hangi dosya? / Which file?** \`${APP}_x64-standalone.exe\` her bilgisayarda çalışır / works on any PC. \`${APP}_x64.exe\` küçüktür ama .NET 8 Masaüstü Çalışma Zamanı gerekir / is small but needs the .NET 8 Desktop Runtime."
+            echo "**Hangi dosya? / Which file?** \`${APP}_x64-standalone.exe\` her bilgisayarda çalışır / works on any PC. \`${APP}_x64.exe\` küçüktür ama .NET 8 Masaüstü Çalışma Zamanı gerekir / is small but needs the .NET 8 Desktop Runtime. \`${APP}_android.apk\` Android 7 ve üstü telefonlar içindir / is for phones with Android 7 or later."
             echo
             echo '```'
             cat release/SHA256SUMS.txt

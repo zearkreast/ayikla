@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Ayikla.Droid</RootNamespace>
+    <AssemblyName>Ayikla</AssemblyName>
+    <ApplicationId>io.github.zearkreast.ayikla</ApplicationId>
+    <!-- The release workflow passes the version from src/Ayikla/Ayikla.csproj; these are for local builds. -->
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>10000</ApplicationVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
+    <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ayikla.Core\Ayikla.Core.csproj" />
+  </ItemGroup>
+
+</Project>

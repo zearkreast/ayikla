@@ -73,30 +73,35 @@ public static class Exporter
         try
         {
             using (var fs = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
-            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
-            {
-                var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                for (var i = 0; i < items.Count; i++)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var item = items[i];
-                    var name = RelativePath(item);
-                    for (var n = 1; !used.Add(name); n++)
-                        name = Path.ChangeExtension(RelativePath(item), null) + $"_{n}" + Path.GetExtension(item.Name);
-
-                    // Photos and videos are already compressed; storing them is as small and much faster.
-                    var entry = zip.CreateEntry(name, CompressionLevel.NoCompression);
-                    entry.LastWriteTime = new DateTimeOffset(item.When.Local);
-                    using (var es = entry.Open())
-                        item.Entry.CopyTo(es);
-                    progress?.Report(i + 1);
-                }
-            }
+                ToZip(items, fs, progress, ct);
             File.Move(part, zipPath, overwrite: true);
         }
         finally
         {
             if (File.Exists(part)) File.Delete(part);
+        }
+    }
+
+    // Writes the ZIP into a stream the caller owns, for targets that have no path (an Android document).
+    public static void ToZip(
+        IReadOnlyList<MediaItem> items, Stream output, IProgress<int>? progress = null, CancellationToken ct = default)
+    {
+        using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < items.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var item = items[i];
+            var name = RelativePath(item);
+            for (var n = 1; !used.Add(name); n++)
+                name = Path.ChangeExtension(RelativePath(item), null) + $"_{n}" + Path.GetExtension(item.Name);
+
+            // Photos and videos are already compressed; storing them is as small and much faster.
+            var entry = zip.CreateEntry(name, CompressionLevel.NoCompression);
+            entry.LastWriteTime = new DateTimeOffset(item.When.Local);
+            using (var es = entry.Open())
+                item.Entry.CopyTo(es);
+            progress?.Report(i + 1);
         }
     }
 }

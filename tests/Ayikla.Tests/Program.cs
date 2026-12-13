@@ -119,6 +119,8 @@ static Dictionary<string, IMediaEntry> Media(params string[] names) =>
 {
     var missing = Ayikla.L.MissingKeys().ToList();
     Check(missing.Count == 0, "strings: keys missing in one language: " + string.Join(", ", missing));
+    var missingAndroid = Ayikla.Droid.S.MissingKeys().ToList();
+    Check(missingAndroid.Count == 0, "android strings: keys missing in one language: " + string.Join(", ", missingAndroid));
 }
 
 // End to end: ZIP in, folder and ZIP out
@@ -172,6 +174,28 @@ static Dictionary<string, IMediaEntry> Media(params string[] names) =>
         ZipFile.ExtractToDirectory(input, unzipped);
         using var folderSource = MediaSource.Load([unzipped]);
         Check(ChatParser.Parse(folderSource.ChatText, folderSource.Media).Items.Count == 3, "folder input: three photos");
+
+        // Streams instead of paths, as Android hands files over
+        static SourceFile Opened(string path) => new(Path.GetFileName(path), new FileInfo(path).Length, () => File.OpenRead(path));
+        using (var streamed = MediaSource.Open([Opened(input)]))
+        {
+            Check(streamed.Title == "Grup", "stream zip: title");
+            Check(ChatParser.Parse(streamed.ChatText, streamed.Media).Items.Count == 3, "stream zip: three photos");
+        }
+        var loose = Directory.GetFiles(unzipped).Select(Opened).ToList();
+        using (var streamedLoose = MediaSource.Open(loose))
+        {
+            var lp = ChatParser.Parse(streamedLoose.ChatText, streamedLoose.Media);
+            Check(lp.Items.Count == 3, "stream files: three photos");
+            using var ms = new MemoryStream();
+            Exporter.ToZip(lp.Items, ms);
+            Check(ms.CanWrite, "zip to stream: stream left open");
+            ms.Position = 0;
+            using var back = new ZipArchive(ms, ZipArchiveMode.Read);
+            Check(back.Entries.Count == 3 && back.GetEntry("2024-11-20/10-30_IMG-20241120-WA0001.jpg") != null, "zip to stream: entries");
+        }
+        try { MediaSource.Open([new SourceFile("bad.zip", 3, () => new MemoryStream("bad"u8.ToArray()))]); Check(false, "bad zip: error expected"); }
+        catch (UserFacingException e) { Check(e.Error == UserError.NotAZip && e.Detail == "bad.zip", "bad zip: clear error"); }
 
         try { MediaSource.Load([outDir]); Check(false, "no chat text: error expected"); }
         catch (UserFacingException e) { Check(e.Error == UserError.NoChatText, "no chat text: clear error"); }

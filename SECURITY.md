@@ -4,7 +4,7 @@
 
 ## Supported versions
 
-Only the latest release gets fixes. Older versions are not patched; update by downloading the newest exe.
+Only the latest release gets fixes. Older versions are not patched; update by downloading the newest exe or APK.
 
 ## Reporting a vulnerability
 
@@ -27,6 +27,13 @@ The app opens files that come from someone else's phone, so it treats every expo
 
 Images are decoded by the Windows Imaging Component, the same codecs Windows itself uses; keep Windows updated.
 
+On Android the same rules hold, with these differences:
+
+- **No internet permission.** The APK doesn't ask for it, so Android blocks any connection; the release workflow fails if the permission ever appears.
+- **Gallery names are built the same way.** Photos are saved as `<date>_<time>_<media name>` in an album whose name is the app's own text, such as `Pictures/Ayıkla/Wednesday photos`.
+- **No half-written files.** A gallery file stays hidden until it is complete and is removed if saving stops or fails; a stopped or failed ZIP is deleted.
+- **Nothing is handed to other apps.** Tapping a thumbnail shows the photo inside the app. Images are decoded by Android's own codecs; keep Android updated.
+
 ## Verifying a download
 
 Each release includes `SHA256SUMS.txt`. Check a download with:
@@ -35,4 +42,4 @@ Each release includes `SHA256SUMS.txt`. Check a download with:
 Get-FileHash .\Ayikla_x64-standalone.exe -Algorithm SHA256
 ```
 
-The exe isn't code-signed, so SmartScreen may warn the first time you run it. Only download it from this repository's Releases page.
+The exe isn't code-signed, so SmartScreen may warn the first time you run it. Every APK is signed with the same release key; Android refuses to install an update signed with any other, and `apksigner verify --print-certs Ayikla_android.apk` shows the certificate. Only download from this repository's Releases page.

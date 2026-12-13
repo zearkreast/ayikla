@@ -14,4 +14,9 @@
     <ProjectReference Include="..\..\src\Ayikla\Ayikla.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Plain C# with no Android types, so the key check runs here without the Android workload. -->
+    <Compile Include="..\..\src\Ayikla.Android\S.cs" Link="Android\S.cs" />
+  </ItemGroup>
+
 </Project>

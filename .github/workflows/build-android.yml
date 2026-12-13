@@ -1,0 +1,125 @@
+# Builds the Android APK. Run it by hand (Actions → Build Android → Run workflow) to get a test APK of any
+# branch as a workflow artifact; the Release workflow also calls it.
+#
+#   * Signing uses the repository secrets ANDROID_KEYSTORE_BASE64 (the .keystore file, base64),
+#     ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD. A release must be signed with that
+#     key, because Android only installs an update signed with the same key as the installed app.
+#   * Without the secrets a test run still builds, signed with a throwaway debug key: it installs on a phone,
+#     but can't update a release install (uninstall that first).
+#   * The APK is checked for its version and for having no INTERNET permission.
+
+name: Build Android
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: Fail unless the APK is signed with the release key.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  APP: Ayikla
+  PROJECT: src/Ayikla.Android/Ayikla.Android.csproj
+
+jobs:
+  build:
+    name: Build (Android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(grep -oP '<Version>\K[^<]+' src/Ayikla/Ayikla.csproj | head -n1)
+          if ! [[ "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then echo "::error::Unexpected <Version> '$version'."; exit 1; fi
+          code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "$APP $version (versionCode $code)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install the Android workload
+        run: dotnet workload install android
+
+      - name: Signing key
+        id: signing
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            if [ -z "$KEY_ALIAS" ]; then echo "::error::ANDROID_KEY_ALIAS is not set."; exit 1; fi
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "kind=release" >> "$GITHUB_OUTPUT"
+          elif [ "$RELEASE" = "true" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set. A release APK must be signed with the release key."
+            exit 1
+          else
+            echo "kind=debug" >> "$GITHUB_OUTPUT"
+            echo "::warning::No release key in the secrets; this test APK is signed with a throwaway debug key."
+          fi
+
+      - name: Build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          sign=()
+          if [ "${{ steps.signing.outputs.kind }}" = "release" ]; then
+            sign=(-p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$RUNNER_TEMP/release.keystore"
+                  -p:AndroidSigningStorePass=env:KEYSTORE_PASSWORD "-p:AndroidSigningKeyAlias=$KEY_ALIAS"
+                  -p:AndroidSigningKeyPass=env:KEY_PASSWORD)
+          fi
+          dotnet publish "$PROJECT" -c Release -o out \
+            -p:ApplicationDisplayVersion=${{ steps.version.outputs.version }} \
+            -p:ApplicationVersion=${{ steps.version.outputs.code }} \
+            "-p:AndroidSdkDirectory=$ANDROID_HOME" \
+            "${sign[@]}"
+          mkdir dist
+          apk=$(ls out/*-Signed.apk 2>/dev/null | head -n1 || true)
+          if [ -z "$apk" ]; then echo "::error::No signed APK was produced."; ls -l out; exit 1; fi
+          cp "$apk" "dist/${APP}_android.apk"
+          ls -l dist
+
+      - name: Check the APK
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          apk="dist/${APP}_android.apk"
+          badging=$("$tools/aapt2" dump badging "$apk")
+          echo "$badging" | head -n3
+          echo "$badging" | grep -q "versionName='${{ steps.version.outputs.version }}'" || { echo "::error::Wrong versionName."; exit 1; }
+          echo "$badging" | grep -q "versionCode='${{ steps.version.outputs.code }}'" || { echo "::error::Wrong versionCode."; exit 1; }
+          perms=$("$tools/aapt2" dump permissions "$apk")
+          echo "$perms"
+          if echo "$perms" | grep -q 'android.permission.INTERNET'; then
+            echo "::error::The APK asks for the INTERNET permission. The app must never connect."
+            exit 1
+          fi
+          "$tools/apksigner" verify --print-certs "$apk"
+          {
+            echo "### ${APP}_android.apk ${{ steps.version.outputs.version }}"
+            echo
+            echo "Signed with the **${{ steps.signing.outputs.kind }}** key. No INTERNET permission."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*
+          if-no-files-found: error

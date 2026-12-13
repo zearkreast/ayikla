@@ -1,12 +1,12 @@
 # Privacy policy
 
-Effective date: 29 November 2026 · Applies to Ayıkla 1.0.0 and later
+Effective date: 13 December 2026 · Applies to Ayıkla 1.0.0 and later, on Windows and Android
 
 [Türkçe](PRIVACY.tr.md)
 
 ## In short
 
-Ayıkla collects nothing. It has no internet connection of any kind: no telemetry, analytics, crash reporting, update checks, ads or accounts. Everything it reads and writes stays on your PC.
+Ayıkla collects nothing. It has no internet connection of any kind: no telemetry, analytics, crash reporting, update checks, ads or accounts. Everything it reads and writes stays on your PC or phone.
 
 ## What the app reads
 
@@ -20,9 +20,16 @@ The app never changes, moves or deletes anything in your export.
 - **Settings:** `%APPDATA%\Ayikla\settings.json` holds the days you picked, whether videos are included, the last folder you saved to, the language and the window size. No message text, names or photos go into it.
 - **Opened photos:** when you click a thumbnail, that one file is copied to `%TEMP%\Ayikla` so your usual photo viewer can open it. The folder is deleted when the app closes.
 
+## On Android
+
+- **Reads:** only the export you share with the app from WhatsApp or pick with *Choose ZIP*. Android grants access to those files alone; the app asks for no permission to browse your photos or files.
+- **Writes:** with *Save to gallery*, the photos go into the `Pictures/Ayıkla` album; with *Save as ZIP*, into the file you name in Android's save dialog. Settings (chosen days, the video option and the language) are kept in the app's private storage. If a ZIP can't be read where it lies, a copy is kept in the app's private cache while it's open and deleted afterwards.
+- **Permissions:** the app has no internet permission, so Android itself blocks every connection. On Android 9 and older it asks for storage access, only when you save to the gallery. Android's own backup is switched off for the app, so its settings aren't uploaded to your Google account.
+- **Deleting:** uninstall the app. The photos you saved stay in your gallery until you delete them.
+
 ## Network connections
 
-None. The app contains no network code. Links in this policy and in the README are opened by your browser, not by the app.
+None. The app contains no network code, and the Android app has no internet permission. Links in this policy and in the README are opened by your browser, not by the app.
 
 ## Other people's data
 

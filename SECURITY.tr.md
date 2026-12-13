@@ -4,7 +4,7 @@
 
 ## Desteklenen sürümler
 
-Düzeltmeler yalnızca son sürüme gelir. Eski sürümler yamalanmaz; en yeni exe'yi indirerek güncelleyin.
+Düzeltmeler yalnızca son sürüme gelir. Eski sürümler yamalanmaz; en yeni exe'yi ya da APK'yı indirerek güncelleyin.
 
 ## Güvenlik açığı bildirmek
 
@@ -27,6 +27,13 @@ Uygulama başkasının telefonundan gelen dosyaları açar, bu yüzden her dış
 
 Resimler, Windows'un kendisinin de kullandığı Windows Imaging Component kodlayıcılarıyla çözülür; Windows'u güncel tutun.
 
+Android'de aynı kurallar şu farklarla geçerlidir:
+
+- **İnternet izni yok.** APK bu izni istemez, dolayısıyla her bağlantıyı Android engeller; izin bir gün eklenirse sürüm iş akışı başarısız olur.
+- **Galeri adları aynı yolla kurulur.** Fotoğraflar `<tarih>_<saat>_<medya adı>` adıyla, adı uygulamanın kendi metni olan bir albüme kaydedilir; örneğin `Pictures/Ayıkla/Çarşamba fotoğrafları`.
+- **Yarım dosya kalmaz.** Galeriye yazılan dosya tamamlanana kadar gizli kalır, kayıt durur ya da başarısız olursa silinir; durdurulan ya da başarısız olan bir ZIP silinir.
+- **Başka uygulamaya hiçbir şey verilmez.** Bir küçük resme dokunmak fotoğrafı uygulamanın içinde gösterir. Resimler Android'in kendi kodlayıcılarıyla çözülür; Android'i güncel tutun.
+
 ## İndirilen dosyayı doğrulamak
 
 Her sürümde `SHA256SUMS.txt` bulunur. İndirdiğiniz dosyayı şöyle denetleyin:
@@ -35,4 +42,4 @@ Her sürümde `SHA256SUMS.txt` bulunur. İndirdiğiniz dosyayı şöyle denetley
 Get-FileHash .\Ayikla_x64-standalone.exe -Algorithm SHA256
 ```
 
-Exe kod imzalı değildir; SmartScreen ilk açılışta uyarabilir. Yalnızca bu deponun Releases sayfasından indirin.
+Exe kod imzalı değildir; SmartScreen ilk açılışta uyarabilir. Her APK aynı sürüm anahtarıyla imzalanır; Android başka bir anahtarla imzalanmış güncellemeyi yüklemez, `apksigner verify --print-certs Ayikla_android.apk` sertifikayı gösterir. Yalnızca bu deponun Releases sayfasından indirin.
