@@ -25,16 +25,25 @@
 
       <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="28,28,22,16">
-          <TextBlock Text="{local:Loc AppName}" FontFamily="{StaticResource DisplayFont}" FontSize="28"
-                     FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+            <Image Source="app.png" Width="30" Height="30" Margin="0,1,10,0" VerticalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
+            <TextBlock Text="{local:Loc AppName}" FontFamily="{StaticResource DisplayFont}" FontSize="28"
+                       FontWeight="Bold" VerticalAlignment="Center" />
+          </StackPanel>
           <TextBlock Text="{local:Loc Lead}" Style="{StaticResource Muted}" FontSize="14" Margin="0,0,0,20" LineHeight="21" />
 
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                <Border Style="{StaticResource StepNum}">
-                  <TextBlock Text="1" Foreground="{DynamicResource Panel}" FontWeight="Bold" FontSize="13"
-                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Border x:Name="Step1Badge" Style="{StaticResource StepNum}">
+                  <Grid>
+                    <TextBlock x:Name="Step1Num" Text="1" Foreground="{DynamicResource Panel}" FontWeight="Bold" FontSize="13"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Path x:Name="Step1Tick" Data="M0,4.5 L3.6,8 L10,1" Stroke="{DynamicResource Panel}" StrokeThickness="2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                  </Grid>
                 </Border>
                 <TextBlock Text="{local:Loc Step1}" Style="{StaticResource StepTitle}" />
               </StackPanel>
@@ -210,10 +219,19 @@
               <Button x:Name="RevealButton" Style="{StaticResource LinkButton}" Click="Reveal_Click" Visibility="Collapsed" />
             </StackPanel>
           </Grid>
-          <Border x:Name="WarnBox" Background="{DynamicResource WarnBg}" CornerRadius="10" Padding="14,10" Visibility="Collapsed">
-            <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="19">
-              <Run x:Name="WarnTitle" FontWeight="SemiBold" /><Run Text="{local:Loc WarnBody}" />
-            </TextBlock>
+          <Border x:Name="WarnBox" Background="{DynamicResource WarnBg}" CornerRadius="10" Padding="14,11,16,11" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+              </Grid.ColumnDefinitions>
+              <Path Data="M12,3.5 L21.5,20 H2.5 Z M12,9.5 V14 M12,17 V17.1" Stroke="{DynamicResource Acc}" StrokeThickness="1.8"
+                    StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                    Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Top" Margin="0,1,10,0" />
+              <TextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="13" LineHeight="19">
+                <Run x:Name="WarnTitle" FontWeight="SemiBold" /><Run Text="{local:Loc WarnBody}" />
+              </TextBlock>
+            </Grid>
           </Border>
         </StackPanel>
 
@@ -294,9 +312,14 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock x:Name="EmptyText" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32,0,32,60"
-                   MaxWidth="400" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Mute}" LineHeight="21"
-                   Visibility="Collapsed" />
+        <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="32,0,32,60" MaxWidth="400"
+                    Visibility="{Binding Visibility, ElementName=EmptyText}">
+          <Path Data="M5,4 H19 C20.1,4 21,4.9 21,6 V18 C21,19.1 20.1,20 19,20 H5 C3.9,20 3,19.1 3,18 V6 C3,4.9 3.9,4 5,4 Z M3,16 L8,11 L13,16 M12,15 L15,12 L21,18 M16,8.5 V8.6"
+                Stroke="{DynamicResource Mute}" StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                StrokeEndLineCap="Round" Width="36" Height="36" Stretch="Uniform" HorizontalAlignment="Center" Margin="0,0,0,14" />
+          <TextBlock x:Name="EmptyText" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Mute}" LineHeight="21"
+                     Visibility="Collapsed" />
+        </StackPanel>
 
         <!-- How to get the export; the first thing a new user sees -->
         <ScrollViewer x:Name="HelpView" Grid.Row="0" Grid.RowSpan="3" Background="{DynamicResource Panel}"

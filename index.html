@@ -43,7 +43,8 @@ button{font:inherit;color:inherit}
 .main{grid-area:main;background:var(--panel);overflow:auto;padding:28px clamp(20px,3.4vw,40px) 40px}
 .main>.in{max-width:1100px}
 
-h1{font:700 28px/1.15 var(--display);margin:0 0 8px}
+h1{font:700 28px/1.15 var(--display);margin:0 0 8px;display:flex;align-items:center;gap:10px}
+h1 svg{flex:none}
 .lead{color:var(--mute);font-size:14px;line-height:21px;margin:0 0 20px}
 .muted{color:var(--mute);font-size:13px}
 
@@ -51,15 +52,20 @@ h1{font:700 28px/1.15 var(--display);margin:0 0 8px}
 .step{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .num{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--panel);font-size:13px;font-weight:700}
 .step b{font-size:16px;font-weight:600}
+.num.done{background:var(--ok);font-size:0}
+.num.done::after{content:"";width:5px;height:10px;border:solid var(--panel);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 
 /* ── buttons ──────────────────────── */
 .btn{appearance:none;border:1.5px solid transparent;border-radius:9px;background:var(--acc);color:var(--accInk);font-weight:600;font-size:14px;padding:0 18px;min-height:40px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:opacity .12s}
-.btn:hover{opacity:.88}.btn:active{opacity:.74}
+.btn{position:relative;isolation:isolate}
+/* Ink tint rather than opacity: opacity washes the red out to pink. */
+.btn::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:7.5px;background:var(--ink);opacity:0;transition:opacity .15s;pointer-events:none}
+.btn:hover::after{opacity:.08}.btn:active::after{opacity:.16}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
-.btn.ghost:hover{background:var(--hover);opacity:1}
 .btn.quiet{background:transparent;color:var(--ink);border-color:var(--line);font-weight:400;font-size:13px;min-height:32px;padding:0 4px}
-.btn.quiet:hover{background:var(--hover);opacity:1}
-.btn:disabled{opacity:.4;cursor:default}
+.btn:disabled{background:var(--line);border-color:transparent;color:var(--mute);cursor:default}
+.btn.ghost:disabled,.btn.quiet:disabled{background:transparent;border-color:var(--line)}
+.btn:disabled::after{opacity:0}
 .link{appearance:none;border:0;background:none;padding:0;color:var(--acc);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:32px;text-align:left}
 .link:hover{opacity:.8}
 :focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:9px}
@@ -123,7 +129,10 @@ input[type=date]:focus-visible{outline:0;border-color:var(--acc)}
 .big b{font:700 26px/1.2 var(--display)}
 .big span{color:var(--mute);font-size:14px}
 .acts{display:flex;gap:10px;flex-wrap:wrap}
-.warn{background:var(--warnBg);border-radius:8px;padding:11px 14px;font-size:13px;margin:0 0 16px;line-height:19px}
+.warn{display:flex;gap:10px;align-items:flex-start;background:var(--warnBg);border-radius:10px;padding:11px 16px 11px 14px;font-size:13px;margin:0 0 16px;line-height:19px}
+.warn svg{flex:none;color:var(--acc);margin-top:1px}
+.none{display:grid;justify-items:center;gap:14px;max-width:400px;margin:48px auto;text-align:center;color:var(--mute);line-height:21px}
+.none p{margin:0}
 .empty{color:var(--mute);margin:8px 0}
 .list{border-top:1px solid var(--line)}
 .list details{border-bottom:1px solid var(--line)}
@@ -138,6 +147,9 @@ input[type=date]:focus-visible{outline:0;border-color:var(--acc)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,132px);gap:8px;padding:6px 8px 16px}
 .grid figure{margin:0;width:132px;height:132px;background:var(--tile);border-radius:8px;overflow:hidden;position:relative}
 .grid a{display:block;width:100%;height:100%}
+/* The figure has overflow:hidden, which would clip an outline drawn on the link. */
+.grid figure:hover,.grid figure:has(a:focus-visible){outline:2px solid var(--acc);outline-offset:3px}
+.grid a:focus-visible{outline:0}
 .grid img,.grid video{width:100%;height:100%;object-fit:cover;display:block}
 .grid figcaption{position:absolute;left:6px;bottom:6px;padding:0 6px;border-radius:5px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;line-height:18px;pointer-events:none}
 .grid .empty{grid-column:1/-1}
@@ -184,11 +196,11 @@ input[type=date]:focus-visible{outline:0;border-color:var(--acc)}
 <div class="app">
 
   <aside class="side">
-    <h1>Ayıkla</h1>
+    <h1><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#C8371E"/><rect x="6" y="7" width="20" height="19" rx="3.5" fill="#FDF8F2"/><path d="M6 10.5A3.5 3.5 0 0 1 9.5 7h13a3.5 3.5 0 0 1 3.5 3.5V13H6z" fill="#141210"/><rect x="10.5" y="4.5" width="2.2" height="5" rx="1.1" fill="#141210"/><rect x="19.3" y="4.5" width="2.2" height="5" rx="1.1" fill="#141210"/><path d="M9 23.5l4.2-5.8 2.6 3.2 2-2.6 4.5 5.2z" fill="#C8371E"/><circle cx="21.5" cy="17" r="1.6" fill="#C8371E"/></svg>Ayıkla</h1>
     <p class="lead" data-i="Lead"></p>
 
     <section class="card">
-      <div class="step"><span class="num">1</span><b data-i="Step1"></b></div>
+      <div class="step"><span class="num" id="n1">1</span><b data-i="Step1"></b></div>
       <div class="drop" id="drop">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v4h16v-4"/></svg>
         <p id="dropText"></p>
@@ -546,6 +558,7 @@ function setDropText(){
 }
 function setSource(){
   const s=$("src");
+  $("n1").classList.toggle("done",!!srcTitle);
   if(srcTitle){s.textContent=srcTitle;s.className="src on";s.title=srcTitle}
   else{s.textContent=t("NoFile");s.className="src";s.removeAttribute("title")}
 }
@@ -658,6 +671,9 @@ function cleanUrls(){for(const u of urls)URL.revokeObjectURL(u);urls=[]}
 const ICON_ZIP=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M11 6h2M11 9h2M11 12h2"/><rect x="10" y="14.500" width="4" height="4" rx="1"/></svg>`;
 const ICON_DIR=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13.500l3 3 3-3"/></svg>`;
 
+const ICON_WARN=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 9.5V14M12 17v.1"/></svg>`;
+const ICON_PHOTO=`<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 5 5M12 15l3-3 6 6M16 8.5v.1"/></svg>`;
+
 function render(){
   if($("res").hidden)return;
   cleanUrls();
@@ -682,8 +698,8 @@ function render(){
   if(n)h+=`<div class="acts"><button type="button" class="btn ghost" id="zipBtn">${ICON_ZIP}${t("SaveZip")}</button>`+
     (hasDirPicker?`<button type="button" class="btn" id="dirBtn">${ICON_DIR}${t("SaveFolder")}</button>`:"")+`</div>`;
   h+=`</div>`;
-  if(om)h+=`<p class="warn"><b>${t("WarnTitle",om)}</b>${t("WarnBody")}</p>`;
-  if(!n&&!om)h+=`<p class="empty">${t(vid?"NoneFoundFiles":"NoneFoundPhotos")}</p>`;
+  if(om)h+=`<p class="warn">${ICON_WARN}<span><b>${t("WarnTitle",om)}</b>${t("WarnBody")}</span></p>`;
+  if(!n&&!om)h+=`<div class="none">${ICON_PHOTO}<p>${t(vid?"NoneFoundFiles":"NoneFoundPhotos")}</p></div>`;
   h+=`<div class="list">`+keys.map((k,i)=>{const x=groups.get(k);
     return `<details data-k="${k}"${i===0?" open":""}><summary><span class="d">${fmtDay(k)}</span><span class="c">${count(x.items.length,vid)}${x.om?`<em>${t("Missing",x.om)}</em>`:""}</span></summary><div class="grid"></div></details>`}).join("")+`</div>`;
   out.innerHTML=h;

@@ -181,6 +181,10 @@ public partial class MainWindow : Window
             Cursor = null;
             SetPickEnabled(true);
             DropText.Text = L.T(parsed == null ? "DropHere" : "DropAnother");
+            bool done = parsed != null;
+            Step1Badge.Style = (Style)FindResource(done ? "StepDone" : "StepNum");
+            Step1Num.Visibility = done ? Visibility.Collapsed : Visibility.Visible;
+            Step1Tick.Visibility = done ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
